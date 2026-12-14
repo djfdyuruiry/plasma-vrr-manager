@@ -1,0 +1,19 @@
+{
+    "KPlugin": {
+        "Name": "VRR Manager",
+        "Description": "Emit D-Bus events when windows enter or leave fullscreen so VRR can be toggled for incompatible apps",
+        "Icon": "preferences-system-windows",
+        "Authors": [
+            {
+                "Name": "djfdyuruiry"
+            }
+        ],
+        "Id": "vrr-manager",
+        "Version": "1.0",
+        "License": "MIT",
+        "Website": "https://github.com/djfdyuruiry/plasma-vrr-manager"
+    },
+    "X-Plasma-API": "javascript",
+    "X-Plasma-MainScript": "code/main.js",
+    "KPackageStructure": "KWin/Script"
+}

@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=vrr-manager: toggle VRR for apps that flicker with it in fullscreen
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/vrr-manager-listener
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
