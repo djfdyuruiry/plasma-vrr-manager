@@ -177,8 +177,12 @@ function handle_event() {
 echo "vrr-manager: listening for fullscreen events on interface '${BUS_INTERFACE}'"
 echo "vrr-manager: watching apps: ${APPS}"
 
-# dbus-monitor prints a method-call line, then one indented line per argument.
-# Buffer the argument lines and act once the full payload has arrived.
+# dbus-monitor prints a header line for each event, then one indented line per
+# argument. The header's leading token is the message type, which varies by
+# daemon: "method call" on dbus-daemon, but "signal" on dbus-broker (which
+# broadcasts method calls sent to the unowned org.mahtpc.vrrmanager name). So
+# identify our events by their member= field, not the type token. Buffer the
+# argument lines and act once the full payload has arrived.
 in_event=0
 kind=''
 args=()
@@ -186,23 +190,9 @@ args=()
 dbus-monitor --session "interface='${BUS_INTERFACE}'" 2>/dev/null |
 while IFS= read -r line; do
   case "${line}" in
-    'method call '*)
-      # A new method call ends any pending event.
-      if [[ "${in_event}" -eq 1 && "${#args[@]}" -ge "${EXPECTED_ARGS}" ]]; then
-        handle_event "${kind}" "${args[0]}" "${args[1]}" "${args[2]}" "${args[3]}" "${args[4]}" "${args[5]}"
-      fi
-      in_event=0
-      args=()
-      if [[ "${line}" == *"member=FullscreenEntered"* ]]; then
-        in_event=1
-        kind='entered'
-      elif [[ "${line}" == *"member=FullscreenExited"* ]]; then
-        in_event=1
-        kind='exited'
-      fi
-      ;;
     '   string '*)
-      # Indented line: an argument of the current method call.
+      # Indented line: an argument of the current event. Matched before the
+      # header case so an argument can never be mistaken for a header.
       if [[ "${in_event}" -eq 1 ]]; then
         val="${line#   string }" # strip the type token
         val="${val#\"}"          # strip leading quote
@@ -215,8 +205,23 @@ while IFS= read -r line; do
         fi
       fi
       ;;
+    *'member=FullscreenEntered'*|*'member=FullscreenExited'*)
+      # Header of one of our events. A new header ends any pending event.
+      if [[ "${in_event}" -eq 1 && "${#args[@]}" -ge "${EXPECTED_ARGS}" ]]; then
+        handle_event "${kind}" "${args[0]}" "${args[1]}" "${args[2]}" "${args[3]}" "${args[4]}" "${args[5]}"
+      fi
+      in_event=0
+      args=()
+      if [[ "${line}" == *"member=FullscreenEntered"* ]]; then
+        in_event=1
+        kind='entered'
+      else
+        in_event=1
+        kind='exited'
+      fi
+      ;;
     *)
-      # Any other line (signals, etc.): flush a pending event defensively.
+      # Any other line (NameAcquired/NameLost, etc.): flush defensively.
       if [[ "${in_event}" -eq 1 && "${#args[@]}" -ge "${EXPECTED_ARGS}" ]]; then
         handle_event "${kind}" "${args[0]}" "${args[1]}" "${args[2]}" "${args[3]}" "${args[4]}" "${args[5]}"
       fi
