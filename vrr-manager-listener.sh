@@ -19,7 +19,7 @@
 set -euo pipefail
 
 CONFIG_FILE="${VRR_MANAGER_CONFIG:-${HOME}/.config/vrr-manager.env}"
-BUS_INTERFACE='org.mahtpc.vrrmanager'
+BUS_INTERFACE='org.djfdyuruiry.vrrmanager'
 # Number of string arguments the KWin script sends per event:
 #   desktopFileName resourceClass resourceName caption pid outputName
 EXPECTED_ARGS=6
@@ -180,7 +180,7 @@ echo "vrr-manager: watching apps: ${APPS}"
 # dbus-monitor prints a header line for each event, then one indented line per
 # argument. The header's leading token is the message type, which varies by
 # daemon: "method call" on dbus-daemon, but "signal" on dbus-broker (which
-# broadcasts method calls sent to the unowned org.mahtpc.vrrmanager name). So
+# broadcasts method calls sent to the unowned org.djfdyuruiry.vrrmanager name). So
 # identify our events by their member= field, not the type token. Buffer the
 # argument lines and act once the full payload has arrived.
 in_event=0

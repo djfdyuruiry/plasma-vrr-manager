@@ -139,14 +139,14 @@ Or fire a test event without launching an app (replace `HDMI-A-1` with one of
 your outputs from `kscreen-doctor -o`):
 
 ```bash
-dbus-send --session --dest=org.mahtpc.vrrmanager \
-  /org/mahtpc/vrrmanager \
-  org.mahtpc.vrrmanager.FullscreenEntered \
+dbus-send --session --dest=org.djfdyuruiry.vrrmanager \
+  /org/djfdyuruiry/vrrmanager \
+  org.djfdyuruiry.vrrmanager.FullscreenEntered \
   string:"" string:"mpv" string:"mpv" string:"test" string:"1" string:"HDMI-A-1"
 
-dbus-send --session --dest=org.mahtpc.vrrmanager \
-  /org/mahtpc/vrrmanager \
-  org.mahtpc.vrrmanager.FullscreenExited \
+dbus-send --session --dest=org.djfdyuruiry.vrrmanager \
+  /org/djfdyuruiry/vrrmanager \
+  org.djfdyuruiry.vrrmanager.FullscreenExited \
   string:"" string:"mpv" string:"mpv" string:"test" string:"1" string:"HDMI-A-1"
 ```
 

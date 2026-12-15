@@ -4,9 +4,9 @@
  *
  * Emits D-Bus method calls whenever ANY window enters or leaves fullscreen:
  *
- *   org.mahtpc.vrrmanager.FullscreenEntered(desktopFileName, resourceClass,
+ *   org.djfdyuruiry.vrrmanager.FullscreenEntered(desktopFileName, resourceClass,
  *                                           resourceName, caption, pid, outputName)
- *   org.mahtpc.vrrmanager.FullscreenExited(desktopFileName, resourceClass,
+ *   org.djfdyuruiry.vrrmanager.FullscreenExited(desktopFileName, resourceClass,
  *                                          resourceName, caption, pid, outputName)
  *
  * outputName is the connector name of the output hosting the window (e.g.
@@ -36,9 +36,9 @@
 
 // D-Bus destination. No service needs to actually own this name: the
 // listener simply watches the session bus for calls to it via dbus-monitor.
-var BUS_SERVICE   = 'org.mahtpc.vrrmanager';
-var BUS_PATH      = '/org/mahtpc/vrrmanager';
-var BUS_INTERFACE = 'org.mahtpc.vrrmanager';
+var BUS_SERVICE   = 'org.djfdyuruiry.vrrmanager';
+var BUS_PATH      = '/org/djfdyuruiry/vrrmanager';
+var BUS_INTERFACE = 'org.djfdyuruiry.vrrmanager';
 
 // Set to true to emit print() diagnostics to the journal. View with:
 //   journalctl -f QT_CATEGORY=js QT_CATEGORY=kwin_scripting
