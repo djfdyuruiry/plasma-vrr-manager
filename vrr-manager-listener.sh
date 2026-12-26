@@ -57,9 +57,11 @@ function notify_user() {
 }
 
 # Send a critical notification that is dismissed again after
-# NOTIFY_DISMISS_SECONDS: critical popups are persistent in Plasma, so the
-# listener has to close them itself via the standard CloseNotification D-Bus
-# method. The dismissal runs in the background so the event loop is not
+# NOTIFY_DISMISS_SECONDS: critical popups are persistent in Plasma, so
+# the listener has to close them itself via the standard
+# CloseNotification D-Bus method.
+#
+# The dismissal runs in the background so the event loop is not
 # blocked while waiting.
 function notify_critical_dismissable() {
   local summary="$1" body="$2" notificationId
@@ -94,14 +96,17 @@ function is_watched_app() {
   return 1
 }
 
-# This service starts at boot (WantedBy=default.target), before the desktop
-# session has imported WAYLAND_DISPLAY/DISPLAY into the user manager's
-# environment, and systemd does not push later environment updates to already
-# running services. Resolve the session's display variables from the user
-# manager's environment at event time so that the configured commands
-# (kscreen-doctor etc.) can talk to the compositor. Re-resolving on every
-# event means a re-login with a fresh wayland socket is picked up without a
-# service restart.
+# This service starts at boot (WantedBy=default.target), before the
+# desktop session has imported WAYLAND_DISPLAY/DISPLAY into the user
+# manager's environment, and systemd does not push later environment
+# updates to already running services.
+#
+# Resolve the session's display variables from the user manager's
+# environment at event time so that the configured commands
+# (kscreen-doctor etc.) can talk to the compositor.
+#
+# Re-resolving on every event means a re-login with a fresh wayland
+# socket is picked up without a service restart.
 function resolve_session_env() {
   local key value
   while IFS='=' read -r key value; do
@@ -155,6 +160,17 @@ function run_command() {
   fi
 }
 
+# Apps (keyed by "app:pid") for which an 'entered' has been handled
+# and the matching 'exited' has not yet arrived.
+#
+# Transitions that do not match the current state are dropped: acting
+# on a spurious 'exited' restored VRR and sent a "VRR Restored"
+# notification while the window was still fullscreen.
+#
+# The KWin script already settles transitions before emitting; this is
+# the second line of defence, e.g. for synthetic events.
+declare -A fullscreen_windows=()
+
 function handle_event() {
   local kind="$1" desktop_file="$2" resource_class="$3"
   local resource_name="$4" caption="$5" pid="$6" output_name="$7"
@@ -162,6 +178,20 @@ function handle_event() {
   is_watched_app "${desktop_file}" "${resource_class}" || return 0
 
   local app="${desktop_file:-${resource_class}}"
+  local state_key="${app}:${pid}"
+  if [[ "${kind}" == "entered" ]]; then
+    if [[ -n "${fullscreen_windows[${state_key}]:-}" ]]; then
+      echo "vrr-manager: ignoring duplicate entered fullscreen for '${app}' (pid='${pid}')"
+      return 0
+    fi
+    fullscreen_windows["${state_key}"]=1
+  elif [[ -z "${fullscreen_windows[${state_key}]:-}" ]]; then
+    echo "vrr-manager: ignoring exited fullscreen for '${app}' (pid='${pid}') - no matching entered event"
+    return 0
+  else
+    unset 'fullscreen_windows["${state_key}"]'
+  fi
+
   local command
   if [[ "${kind}" == "entered" ]]; then
     command="${ENTER_FULLSCREEN_CMD}"
@@ -177,12 +207,15 @@ function handle_event() {
 echo "vrr-manager: listening for fullscreen events on interface '${BUS_INTERFACE}'"
 echo "vrr-manager: watching apps: ${APPS}"
 
-# dbus-monitor prints a header line for each event, then one indented line per
-# argument. The header's leading token is the message type, which varies by
-# daemon: "method call" on dbus-daemon, but "signal" on dbus-broker (which
-# broadcasts method calls sent to the unowned org.djfdyuruiry.vrrmanager name). So
-# identify our events by their member= field, not the type token. Buffer the
-# argument lines and act once the full payload has arrived.
+# dbus-monitor prints a header line for each event, then one indented
+# line per argument. The header's leading token is the message type,
+# which varies by daemon: "method call" on dbus-daemon, but "signal"
+# on dbus-broker.
+#
+# dbus-broker broadcasts method calls sent to the unowned
+# org.djfdyuruiry.vrrmanager name. So identify our events by their
+# member= field, not the type token. Buffer the argument lines and
+# act once the full payload has arrived.
 in_event=0
 kind=''
 args=()
