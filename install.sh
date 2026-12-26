@@ -117,24 +117,43 @@ else
 fi
 
 # --- Enable the KWin script -------------------------------------------------
-# `reconfigure` makes KWin re-read kwinrc, but does NOT reload the code of an
-# already loaded script, so the plugin is toggled off and on to force KWin to
-# (re-)read the deployed main.js. Toggling is seamless (no compositing change).
+# KWin only (re)loads installed script code via
+# org.kde.kwin.Scripting.start() (which re-reads kwinrc and restarts
+# every installed script).
+#
+# Toggling the kwinrc key plus org.kde.KWin.reconfigure does NOT reload
+# an already loaded script, so an install that only did that silently
+# kept running the old main.js until the next login. Unload any stale
+# instance first, then start.
+#
 # dbus-send is used instead of qdbus so no extra package is required.
-function reconfigure_kwin() {
-  dbus-send --session --dest=org.kde.KWin /KWin org.kde.KWin.reconfigure \
-    >/dev/null 2>&1
+function reload_kwin_scripts() {
+  dbus-send --session --dest=org.kde.KWin /Scripting \
+    org.kde.kwin.Scripting.unloadScript string:vrr-manager \
+    >/dev/null 2>&1 || true
+  # unloadScript is asynchronous (deleteLater): starting before the old
+  # instance is gone can leave the old code running. Wait until it reports
+  # unloaded (best effort after ~10 s).
+  local tries=10 loaded
+  while [[ "${tries}" -gt 0 ]]; do
+    loaded="$(dbus-send --session --print-reply --dest=org.kde.KWin \
+      /Scripting org.kde.kwin.Scripting.isScriptLoaded string:vrr-manager \
+      2>/dev/null || true)"
+    case "${loaded}" in
+      *'boolean true'*) sleep 1; tries=$((tries - 1)) ;;
+      *) break ;;
+    esac
+  done
+  dbus-send --session --print-reply --dest=org.kde.KWin /Scripting \
+    org.kde.kwin.Scripting.start >/dev/null 2>&1
 }
 
 info 'enabling the vrr-manager KWin script...'
-kwriteconfig6 --file kwinrc --group Plugins --key vrr-managerEnabled false
-if ! reconfigure_kwin; then
+kwriteconfig6 --file kwinrc --group Plugins --key vrr-managerEnabled true
+if ! reload_kwin_scripts; then
   err 'could not reach KWin over D-Bus (no desktop session?);'
   err 'the script will load at your next login.'
 fi
-sleep 1
-kwriteconfig6 --file kwinrc --group Plugins --key vrr-managerEnabled true
-reconfigure_kwin || true
 
 # --- Enable and start the service -------------------------------------------
 info 'enabling and starting the vrr-manager service...'

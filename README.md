@@ -28,17 +28,37 @@ window enters/leaves fullscreen   dbus-monitor filters the D-Bus calls
 
 1. The **KWin script** ([kwin-script/](kwin-script/)) hooks each window's
    `fullScreenChanged` signal (KWin 6 / Plasma 6) and emits
-   `FullscreenEntered` / `FullscreenExited` method calls on the session bus.
-   No service needs to own the bus name, and an exit event is also emitted if
-   a fullscreen window is closed without leaving fullscreen first.
-2. The **listener** ([vrr-manager-listener.sh](vrr-manager-listener.sh)) runs
-   as a systemd user service
-   ([vrr-manager.service](vrr-manager.service)). It watches the session bus
-   with `dbus-monitor`, matches events against the `APPS` list in
-   `~/.config/vrr-manager.env` and runs the configured commands. It resolves
-   `WAYLAND_DISPLAY`/`DISPLAY` from the user manager's environment at event
-   time, so it works no matter when the service starts (including at boot,
-   before the desktop session has finished importing session variables).
+   `FullscreenEntered` / `FullscreenExited` method calls on the session
+   bus. No service needs to own the bus name.
+   - An exit event is also emitted if a fullscreen window is closed
+     without leaving fullscreen first.
+   - Fullscreen state is tracked per app (`resourceClass` + `pid`),
+     not per window.
+   - Some clients (mpv's Qt front-end mpc-qt) destroy and recreate
+     their top-level window on every state change: the fullscreen
+     window is removed ~16 ms after `fullScreenChanged` fires, and
+     its replacement is born already fullscreen.
+   - Window tracking therefore never reported the enter while
+     `windowRemoved` reported an exit.
+   - Every relevant event arms a 200 ms settle timer for the app;
+     when it fires, the state is recomputed from
+     `workspace.windowList()` and emitted only on a real change.
+   - The listener applies the same rule per app+pid: duplicate
+     `entered`/`exited` transitions are logged as `ignoring ...` and
+     do not run the commands or notify.
+   - `install.sh` reloads the script via
+     `org.kde.kwin.Scripting.start()`: toggling the kwinrc key plus
+     `reconfigure` does not reload an already loaded script.
+2. The **listener** ([vrr-manager-listener.sh](vrr-manager-listener.sh))
+   runs as a systemd user service
+   ([vrr-manager.service](vrr-manager.service)). It watches the session
+   bus with `dbus-monitor`.
+   - It matches events against the `APPS` list in
+     `~/.config/vrr-manager.env` and runs the configured commands.
+   - It resolves `WAYLAND_DISPLAY`/`DISPLAY` from the user manager's
+     environment at event time, so it works no matter when the
+     service starts (including at boot, before the desktop session
+     has finished importing session variables).
 3. The default commands use `kscreen-doctor -j` + `jq` to find enabled,
    VRR-capable outputs and apply `vrrpolicy.never` / `vrrpolicy.automatic`.
    Both the commands and the watched app list are plain configuration, so you
@@ -183,10 +203,12 @@ wget -qO- https://raw.githubusercontent.com/djfdyuruiry/plasma-vrr-manager/main/
 
 Or from a clone: `./uninstall.sh`.
 
-The script stops and disables the service, disables the KWin plugin (KWin drops
-the script immediately via a reconfigure, no logout needed) and removes all
-installed files. Your configuration (`~/.config/vrr-manager.env`) is kept in
-case it contains your own edits — pass `--purge` to remove it as well. The
+The script stops and disables the service, unloads the KWin plugin
+(`org.kde.kwin.Scripting.unloadScript`, no logout needed) and removes
+all installed files.
+
+Your configuration (`~/.config/vrr-manager.env`) is kept in case it
+contains your own edits — pass `--purge` to remove it as well. The
 script is idempotent, so it is also safe to run after a partial install.
 
 ## License

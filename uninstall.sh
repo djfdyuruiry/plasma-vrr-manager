@@ -7,8 +7,9 @@
 # vrr-manager KWin script and removes everything install.sh installed.
 #
 # Idempotent: safe to run even if nothing (or only part) is installed.
-# Your configuration (~/.config/vrr-manager.env) is kept unless --purge is
-# given, since it may contain your own edits.
+#
+# Your configuration (~/.config/vrr-manager.env) is kept unless --purge
+# is given, since it may contain your own edits.
 #
 # Usage:
 #   curl -fsSL <raw-url>/uninstall.sh | bash        # one-liner
@@ -66,14 +67,14 @@ else
 fi
 
 # --- Disable the KWin script --------------------------------------------------
-# Setting the plugin key to false and reconfiguring makes KWin drop the script
-# without a logout. dbus-send is used rather than qdbus (qt5-tools) so no
-# extra package is required.
+# Unload via org.kde.kwin.Scripting: kwinrc + reconfigure alone does not
+# drop an already loaded script. dbus-send is used rather than qdbus
+# (qt5-tools) so no extra package is required.
 if command -v kwriteconfig6 >/dev/null 2>&1; then
   info 'disabling the vrr-manager KWin script...'
   kwriteconfig6 --file kwinrc --group Plugins --key vrr-managerEnabled false
-  if ! dbus-send --session --dest=org.kde.KWin /KWin org.kde.KWin.reconfigure \
-    >/dev/null 2>&1; then
+  if ! dbus-send --session --print-reply --dest=org.kde.KWin /Scripting \
+    org.kde.kwin.Scripting.unloadScript string:vrr-manager >/dev/null 2>&1; then
     err 'could not reach KWin over D-Bus; the script stays loaded until your'
     err 'next login (or toggle it off in the KWin Script settings).'
   fi
